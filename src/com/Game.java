@@ -1,45 +1,43 @@
 package com;
 
-import javax.swing.JPanel;
-import javax.imageio.ImageIO;
-import java.util.*;
-import java.util.Timer;
 import java.awt.*;
 import java.awt.event.*;
-import java.awt.image.*;
-import java.io.*;
-import javax.imageio.*;
-import javax.swing.*;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.net.URL;
+import java.util.Random;
+import javax.imageio.ImageIO;
+import javax.swing.JPanel;
+import javax.swing.Timer;
 
 public class Game extends JPanel {
-    private Timer timer;
+    // Swing timer: moves happen on the same thread as painting and key presses
+    private final Timer timer = new Timer(DELAY, e -> {
+        update();
+        repaint();
+    });
+    private final Random random = new Random();
     private Snake snake;
     private Point cherry;
     private int points = 0;
     private int best = 0;
-    private BufferedImage image;
-    private Image headU;
-    private Image headD;
-    private Image headR;
-    private Image headL;
-    private Image dot;
+    BufferedImage image;
+    GameStatus status;
 
-    private GameStatus status;
-    private boolean didLoadCherryImage = true;
-
-    private static Font FONT_M = new Font("ArcadeClassic", Font.PLAIN, 24);
-    private static Font FONT_M_ITALIC = new Font("ArcadeClassic", Font.ITALIC, 24);
-    private static Font FONT_L = new Font("ArcadeClassic", Font.PLAIN, 84);
-    private static Font FONT_XL = new Font("ArcadeClassic", Font.PLAIN, 150);
-    private static int WIDTH = 760;
-    private static int HEIGHT = 520;
-    private static int DELAY = 50;
+    private static final Font FONT_M = new Font("ArcadeClassic", Font.PLAIN, 24);
+    private static final Font FONT_M_ITALIC = new Font("ArcadeClassic", Font.ITALIC, 24);
+    private static final Font FONT_L = new Font("ArcadeClassic", Font.PLAIN, 84);
+    private static final Font FONT_XL = new Font("ArcadeClassic", Font.PLAIN, 150);
+    private static final int WIDTH = 760;
+    private static final int HEIGHT = 520;
+    private static final int DELAY = 50;
 
     public Game() {
         try {
-            image = ImageIO.read(new File("cherry.png"));
+            URL cherryFile = Game.class.getResource("/resources/cherry.png");
+            image = cherryFile == null ? null : ImageIO.read(cherryFile);
         } catch (IOException e) {
-            didLoadCherryImage = false;
+            image = null;                             // a red square is drawn instead
         }
 
         addKeyListener(new KeyListener());
@@ -52,28 +50,6 @@ public class Game extends JPanel {
         repaint();
     }
 
-    private void loadImages() {
-        //body image
-        ImageIcon iid = new ImageIcon("src/resources/dot.png");
-        dot = iid.getImage();
-
-        //head facing right image
-        ImageIcon iihr = new ImageIcon("src/resources/headR.png");
-        headR = iihr.getImage();
-
-        //head facing left image
-        ImageIcon iihl = new ImageIcon("src/resources/headL.png");
-        headL = iihl.getImage();
-
-        //head facing down image
-        ImageIcon iihd = new ImageIcon("src/resources/headD.png");
-        headD = iihd.getImage();
-
-        //head facing right image
-        ImageIcon iihu = new ImageIcon("src/resources/headU.png");
-        headU = iihu.getImage();
-    }
-
     @Override
     public void paintComponent(Graphics g) {
         super.paintComponent(g);
@@ -83,7 +59,7 @@ public class Game extends JPanel {
         Toolkit.getDefaultToolkit().sync();
     }
 
-    private void update() {
+    void update() {
         snake.move();
 
         if (cherry != null && snake.getHead().intersects(cherry, 20)) {
@@ -109,14 +85,14 @@ public class Game extends JPanel {
     private void setStatus(GameStatus newStatus) {
         switch(newStatus) {
             case RUNNING:
-                timer = new Timer();
-                timer.schedule(new GameLoop(), 0, DELAY);
+                timer.start();
                 break;
             case PAUSED:
-                timer.cancel();
+                timer.stop();
+                break;
             case GAME_OVER:
-                timer.cancel();
-                best = points > best ? points : best;
+                timer.stop();
+                best = Math.max(points, best);
                 break;
         }
 
@@ -173,8 +149,8 @@ public class Game extends JPanel {
         g2d.drawString("BEST: " + String.format ("%04d", best), 660, 30);
 
         if (cherry != null) {
-            if (didLoadCherryImage) {
-                g2d.drawImage(image, cherry.getX(), cherry.getY(), 60, 60, null);
+            if (image != null) {
+                g2d.drawImage(image, cherry.getX(), cherry.getY(), 10, 10, null);
             } else {
                 g2d.setColor(Color.RED);
                 g2d.fillRect(cherry.getX(), cherry.getY(), 10, 10);
@@ -188,15 +164,13 @@ public class Game extends JPanel {
         }
 
         if (status == GameStatus.PAUSED) {
-            g2d.drawString("Paused", 600, 14);
+            drawCenteredString(g2d, "PAUSED", FONT_L, 300);
         }
 
         g2d.setColor(new Color(74, 245, 14));
         g2d.fillRect(p.getX(), p.getY(), 10, 10);
 
-        for(int i = 0, size = snake.getTail().size(); i < size; i++) {
-            Point t = snake.getTail().get(i);
-
+        for(Point t : snake.getTail()) {
             g2d.fillRect(t.getX(), t.getY(), 10, 10);
         }
 
@@ -206,8 +180,8 @@ public class Game extends JPanel {
     }
 
     public void spawnCherry() {
-        cherry = new Point((new Random()).nextInt(WIDTH - 60) + 20,
-                (new Random()).nextInt(HEIGHT - 60) + 40);
+        cherry = new Point(random.nextInt(WIDTH - 60) + 20,
+                random.nextInt(HEIGHT - 60) + 40);
     }
 
     private class KeyListener extends KeyAdapter {
@@ -226,22 +200,12 @@ public class Game extends JPanel {
 
             if (status == GameStatus.NOT_STARTED) {
                 setStatus(GameStatus.RUNNING);
-            }
-
-            if (status == GameStatus.GAME_OVER && key == KeyEvent.VK_ENTER) {
-                reset();
-            }
-
-            if (key == KeyEvent.VK_P) {
+            } else if (status == GameStatus.GAME_OVER) {
+                if (key == KeyEvent.VK_ENTER) reset();
+            } else if (key == KeyEvent.VK_P) {
                 togglePause();
+                repaint();
             }
-        }
-    }
-
-    private class GameLoop extends java.util.TimerTask {
-        public void run() {
-            update();
-            repaint();
         }
     }
 }

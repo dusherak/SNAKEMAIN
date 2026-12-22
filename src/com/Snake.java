@@ -1,57 +1,45 @@
 package com;
 
-import java.awt.Image;
-import java.awt.event.KeyEvent;
-import javax.swing.ImageIcon;
-import java.util.*;
+import java.util.ArrayList;
 
 public class Snake {
-    private Direction direction;
-    private Point head;
-    private ArrayList<Point> tail;
+    private Direction direction = Direction.RIGHT;
+    private Direction moved = Direction.RIGHT;       // direction of the last step
+    private final Point head;
+    private final ArrayList<Point> tail = new ArrayList<>();
 
     public Snake(int x, int y) {
-        this.head = new Point(x, y);
-        this.direction = Direction.RIGHT;
-        this.tail = new ArrayList<Point>();
+        head = new Point(x, y);
 
-        this.tail.add(new Point(0, 0));
-        this.tail.add(new Point(0, 0));
-        this.tail.add(new Point(0, 0));
+        for (int i = 1; i <= 3; i++) {
+            tail.add(new Point(x - 10 * i, y));
+        }
     }
 
     public void move() {
-        ArrayList newTail = new ArrayList<Point>();
+        tail.add(0, new Point(head));
+        tail.remove(tail.size() - 1);
 
-        for (int i = 0, size = tail.size(); i < size; i++) {
-            Point current = tail.get(i);
-            Point previous = i == 0 ? head : tail.get(i - 1);
-
-            newTail.add(new Point(previous.getX(), previous.getY()));
-        }
-
-        this.tail = newTail;
-
-        this.head.move(this.direction, 10);
+        head.move(direction, 10);
+        moved = direction;
     }
 
     public void addTail() {
-        Point last = this.tail.get(this.tail.size() - 1);
-
-        this.tail.add(new Point(-10, -10));
+        tail.add(new Point(tail.get(tail.size() - 1)));
     }
 
+    // Compared with the last step, not the last key: two quick keys can't turn the snake back on itself.
     public void turn(Direction d) {
-        if (d.isX() && direction.isY() || d.isY() && direction.isX()) {
+        if (d.isX() != moved.isX()) {
             direction = d;
         }
     }
 
     public ArrayList<Point> getTail() {
-        return this.tail;
+        return tail;
     }
 
     public Point getHead() {
-        return this.head;
+        return head;
     }
 }
