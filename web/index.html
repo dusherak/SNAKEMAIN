@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snake Rush</title>
+<meta name="claude:search" content="Snake Rush is a browser snake game where the snake can jump between two stacked worlds, the green Overworld and the violet Shadow world, crossing over its own body. Eat fruit, grab power-ups, answer maths sums in Brain mode, finish daily missions, level up and unlock skins. Modes include Rift, Classic, Maze, Zen, Brain, two-player and a daily challenge, with keyboard, swipe and on-screen controls, in a chunky arcade cabinet look like Nokia snake.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b2419;--cab:#16402c;--rim:#0f3121;--ink:#f3f1e4;--dim:#a9c7b2;--lime:#8be04e;--sun:#ffd23f;--coral:#ff5a4e;--sky:#4fc3ff;--violet:#7c5cff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,b,.big{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;letter-spacing:.01em}
+header{max-width:900px;margin:0 auto;padding:20px 16px 8px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+h1{margin:0;font-size:clamp(36px,7vw,52px);line-height:1.05;color:var(--sun)}
+header p{margin:0;color:var(--dim)}
+main{max-width:900px;margin:0 auto 24px;padding:14px;background:var(--cab);border-radius:28px;box-shadow:inset 0 -6px 0 var(--rim),0 12px 40px #0008;transition:background .3s}
+main.shadow{background:#2a2050}
+@media(min-width:932px){main{padding:20px}}
+.hud{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:8px;padding:2px 8px 10px}
+.hud small{display:block;color:var(--dim);font-size:13px}
+.hud b{font-size:30px;line-height:1}
+.hud .mid{text-align:center}.hud .mid b{color:var(--sun);font-size:22px}
+.hud .r{text-align:right}
+.screen{position:relative;border-radius:16px;overflow:hidden;border:4px solid var(--rim);background:#2f7d3a;touch-action:none}
+canvas{display:block;width:100%;aspect-ratio:4/3}
+#overlay{position:absolute;inset:0;display:grid;place-items:center;padding:12px;background:#08190fd9;overflow:auto}
+#overlay[hidden],section[hidden],form[hidden]{display:none}
+/* the menu can be taller than the board: let it grow and keep the demo behind it */
+.screen:has(#menu:not([hidden])) #overlay{position:relative;min-height:100%}
+.screen:has(#menu:not([hidden])) canvas{position:absolute;inset:0;height:100%;aspect-ratio:auto;object-fit:cover}
+section{width:min(660px,100%);text-align:center}
+section h2{margin:0 0 4px;font-size:clamp(28px,5vw,40px);line-height:1.05;color:var(--sun)}
+section h3{margin:16px 0 6px;font-size:20px;color:var(--ink)}
+section p{margin:4px 0 12px;color:var(--dim)}
+.modes{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:14px;min-height:44px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.mode{flex:1 1 140px;background:#1f5a3c;padding:10px 12px;text-align:left;box-shadow:inset 0 -4px 0 #0003}
+.mode:hover{background:#28704b}
+.mode b{display:block;font-size:20px;color:var(--ink)}
+.mode span{display:block;font-size:13px;color:var(--dim);line-height:1.3}
+.mode.daily{background:var(--coral);flex-basis:100%}.mode.daily span{color:#fff}.mode.daily:hover{background:#ff7166}
+.mode.rift{background:var(--violet);flex-basis:100%;padding:14px 16px}.mode.rift:hover{background:#8f74ff}
+.mode.rift b{font-size:26px}.mode.rift span{color:#fff;font-size:14px}
+.mode.rift b::after{content:"New";font:800 12px Nunito;background:var(--sun);color:#1b1300;border-radius:999px;padding:2px 8px;margin-left:8px;vertical-align:middle}
+.mode[aria-pressed=true]{outline:3px solid var(--sun)}
+.tbl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;color:var(--dim)}
+select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:12px;border:2px solid var(--lime);background:#0b2419;color:var(--ink)}select:disabled{opacity:.5}
+.mode.brain{background:#1d6b8c}.mode.brain:hover{background:#2581a8}.mode.brain span{color:#d6f1ff}
+.player{background:#0f3121;border-radius:16px;padding:10px 14px;text-align:left;display:grid;gap:6px}
+.player .top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.player b{font-size:22px;color:var(--sun)}
+.xp{height:12px;background:#08190f;border-radius:999px;overflow:hidden}
+.xp i{display:block;height:100%;width:0;background:var(--lime);border-radius:999px;transition:width .9s ease-out}
+.missions{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.missions li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:14px}
+.missions li .xp{grid-column:1/-1;height:6px}
+.missions li.done{color:var(--lime)}
+.missions li.done .xp i{background:var(--sun)}
+.skins{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:6px 0}
+.skin{padding:4px 10px 4px 4px;background:#0f3121;display:flex;align-items:center;gap:8px;font-size:14px}
+.skin i{width:34px;height:22px;border-radius:11px;display:block}
+.skin[aria-pressed=true]{outline:3px solid var(--sun)}
+.skin:disabled{opacity:.55;cursor:not-allowed}
+.go{background:var(--sun);color:#1b1300;padding:0 22px;font-family:"Lilita One";font-size:20px;box-shadow:inset 0 -4px 0 #0003}
+.ghost{background:#1f5a3c;padding:0 18px}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
+.big{font-size:64px;line-height:1;color:var(--ink)}
+.note{font-size:15px;color:var(--sun);white-space:pre-line}
+.gain{max-width:360px;margin:8px auto 0;text-align:left;font-size:14px;color:var(--dim)}
+.gain .top{display:flex;justify-content:space-between}
+table{margin:10px auto 0;border-collapse:collapse;min-width:200px}
+caption{color:var(--dim);font-size:13px}
+td{padding:3px 12px;text-align:left}td:last-child{text-align:right;font-family:"Lilita One"}
+tr.me td{color:var(--sun)}
+form{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin-top:8px}
+input{font:inherit;font-size:20px;width:5.5em;text-align:center;text-transform:uppercase;padding:8px;border-radius:12px;border:2px solid var(--lime);background:#0b2419;color:var(--ink)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 6px 0}
+.powers{display:flex;flex-wrap:wrap;gap:6px;min-height:32px}
+.chip{background:#0f3121;border-radius:999px;padding:4px 12px;font-size:14px}
+.chip.shield{color:var(--sky)}.chip.slow{color:#c7b8ff}.chip.magnet{color:var(--coral)}.chip.ghost{color:#fff}.chip.rift{color:#c9bcff;background:#1d1640}
+.tools{display:flex;gap:6px}.tools button{background:#0f3121;padding:0 14px;font-size:14px}
+.pad{display:none;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,56px);gap:8px;justify-content:center;margin:12px auto 2px}
+.pad button{background:#1f5a3c;font-size:24px;box-shadow:inset 0 -4px 0 #0003}
+.pad [data-d=up]{grid-column:2}.pad [data-d=left]{grid-column:1;grid-row:2}.pad [data-d=down]{grid-column:2;grid-row:2}.pad [data-d=right]{grid-column:3;grid-row:2}
+.pad .riftBtn{grid-column:3;grid-row:1;background:var(--violet);font:20px "Lilita One";visibility:hidden}
+main.rift .pad .riftBtn{visibility:visible}
+@media(pointer:coarse){.pad{display:grid}}
+.keys{color:var(--dim);font-size:14px;padding:10px 6px 0;margin:0}
+kbd{font:inherit;background:#0f3121;border-radius:6px;padding:0 6px;color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:13px;color:var(--dim);margin-top:10px}
+.legend b{font-family:Nunito;font-weight:800;color:var(--ink)}
+@media(max-width:520px){.hud b{font-size:24px}.big{font-size:48px}.mode b{font-size:18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Snake Rush</h1>
+  <p>Eat fruit, jump between worlds, level up.</p>
+</header>
+<main id="cab">
+  <div class="hud">
+    <div><small id="lblA">Score</small><b id="hudA">0</b></div>
+    <div class="mid"><small id="lblM">Pick a mode</small><b id="hudM">Ready?</b></div>
+    <div class="r"><small id="lblB">Best</small><b id="hudB">0</b></div>
+  </div>
+  <div class="screen" id="screen">
+    <canvas id="board" role="img" aria-label="Snake game board"></canvas>
+    <div id="overlay">
+      <section id="menu">
+        <h2>Pick a mode</h2>
+        <div class="modes" id="modes"></div>
+        <div class="player">
+          <div class="top"><b id="plLvl">Level 1</b><span id="plStreak"></span></div>
+          <div class="xp"><i id="plXp"></i></div>
+          <small id="plXpTxt"></small>
+          <h3 style="margin:6px 0 0">Today's missions</h3>
+          <ul class="missions" id="missions"></ul>
+        </div>
+        <h3>Your snake</h3>
+        <div class="skins" id="skins"></div>
+        <div class="legend">
+          <span><b>Apple</b> +1</span><span><b>Cherry</b> +3</span><span><b>Star</b> +5</span><span><b>Shadow fruit</b> x2</span>
+          <span><b>Shield</b> survive one crash</span><span><b>Clock</b> slow-mo</span><span><b>Magnet</b> pulls fruit</span><span><b>Ghost</b> pass through walls</span>
+        </div>
+      </section>
+      <section id="brainPick" hidden>
+        <h2>What are we practising?</h2>
+        <p>Teachers: set this before the class plays. It stays set on this computer.</p>
+        <div class="modes" id="topics"></div>
+        <label class="tbl" for="tbl">Times table for × and ÷
+          <select id="tbl"><option value="0">All tables</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select>
+        </label>
+        <div class="row"><button class="go" id="brainGo">Start Brain</button><button class="ghost" id="brainBack">Back</button></div>
+      </section>
+      <section id="pause" hidden>
+        <h2>Paused</h2>
+        <p>Take a breath.</p>
+        <div class="row"><button class="go" id="resume">Keep going</button><button class="ghost" id="quit1">Menu</button></div>
+      </section>
+      <section id="over" hidden>
+        <h2 id="overTitle">Game over</h2>
+        <div class="big" id="overScore">0</div>
+        <p id="overSub"></p>
+        <div class="gain"><div class="top"><span id="ovLvl">Level 1</span><span id="ovXpTxt"></span></div><div class="xp"><i id="ovXp"></i></div></div>
+        <p class="note" id="overNote"></p>
+        <form id="nameForm" hidden>
+          <label for="nm">New high score! Your initials</label>
+          <input id="nm" maxlength="3" autocomplete="off" spellcheck="false">
+          <button class="go" type="submit">Save</button>
+        </form>
+        <table id="scores"></table>
+        <div class="row"><button class="go" id="again">Play again</button><button class="ghost" id="quit2">Menu</button></div>
+      </section>
+    </div>
+  </div>
+  <div class="bar">
+    <div class="powers" id="powers" aria-live="polite"></div>
+    <div class="tools"><button id="pauseBtn">Pause</button><button id="muteBtn">Sound on</button></div>
+  </div>
+  <div class="pad" id="pad">
+    <button data-d="up" aria-label="Up">▲</button><button data-d="left" aria-label="Left">◀</button><button data-d="down" aria-label="Down">▼</button><button data-d="right" aria-label="Right">▶</button><button class="riftBtn" data-rift aria-label="Jump worlds">Rift</button>
+  </div>
+  <p class="keys" id="keys"></p>
+</main>
+<script>
+{
+const W = 24, H = 18, N = W * H;
+const $ = id => document.getElementById(id);
+const cv = $('board'), ctx = cv.getContext('2d');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+
+// ---------- dates ----------
+const dayNum = d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+const d0 = new Date(), DAY = dayNum(d0);
+const YDAY = dayNum(new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() - 1));
+
+// ---------- saved progress (this browser only) ----------
+const KEY = 'snakeRush.v1';
+let P = { best: {}, fruit: 0, skin: 0, muted: false, name: '' };
+try { Object.assign(P, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
+if (P.xp == null) P.xp = (P.fruit || 0) * 5; // older saves: turn fruit eaten into XP so unlocked skins stay unlocked
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch {} };
+
+// ---------- random ----------
+const mulberry = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+let rng = Math.random;
+const ri = n => Math.floor(rng() * n);
+const MODS = [
+  { k: 'turbo', n: 'Turbo', d: 'Everything is faster.' },
+  { k: 'cherry', n: 'Cherry rain', d: 'Cherries everywhere.' },
+  { k: 'party', n: 'Power party', d: 'Power-ups all the time.' },
+  { k: 'gold', n: 'Golden hour', d: 'Stars keep showing up.' },
+  { k: 'tight', n: 'Tight squeeze', d: 'Extra walls.' },
+];
+const TODAY = MODS[DAY % MODS.length];
+
+// ---------- levels, missions ----------
+function lvl(xp) { let L = 1, need = 80; while (xp >= need) { xp -= need; L++; need = 60 + 20 * L; } return { L, into: xp, need }; }
+const MISSIONS = {
+  eat: { n: 30, t: 'Eat 30 fruit' },
+  combo: { n: 4, t: 'Reach a x4 combo', max: 1 },
+  phase: { n: 12, t: 'Jump worlds 12 times in Rift' },
+  brain: { n: 10, t: 'Get 10 sums right in Brain' },
+  star: { n: 3, t: 'Eat 3 stars' },
+  power: { n: 4, t: 'Grab 4 power-ups' },
+  score: { n: 25, t: 'Score 25 in one game', max: 1 },
+  level: { n: 3, t: 'Reach level 3 in Maze or Rift', max: 1 },
+  duel: { n: 1, t: 'Win a 2-player round' },
+  long: { n: 20, t: 'Grow to length 20', max: 1 },
+};
+function missionsToday() {
+  if (!P.ms || P.ms.day !== DAY) {
+    const r = mulberry(DAY * 7), ids = Object.keys(MISSIONS);
+    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+    P.ms = { day: DAY, list: ids.slice(0, 3).map(id => ({ id, p: 0, done: false })) };
+  }
+  return P.ms.list;
+}
+function mission(id, v = 1) {
+  if (!S || S.demo) return;
+  const list = missionsToday();
+  for (const m of list) {
+    const def = MISSIONS[m.id];
+    if (m.id !== id || m.done) continue;
+    m.p = def.max ? Math.max(m.p, v) : m.p + v;
+    if (m.p >= def.n) {
+      m.p = def.n; m.done = true; P.xp += 40;
+      note('Mission done: ' + def.t + ' (+40 XP)'); sfx('level');
+      if (list.every(x => x.done)) { P.xp += 60; note('All 3 missions done! Bonus +60 XP'); }
+    }
+  }
+}
+// in-game messages go to the board; after the game they go to the game-over screen
+function note(s) { if (S.state === 'play') banner(s, '#ffd23f'); else S.notes.push(s); }
+
+// ---------- modes, skins, items ----------
+const MODES = {
+  rift: { n: 'Rift', d: 'Two worlds stacked on one board. Jump between them to dodge walls and cross over your own tail. Shadow fruit scores double.' },
+  classic: { n: 'Classic', d: 'Eat, grow, get faster.' },
+  maze: { n: 'Maze', d: 'New walls every level.' },
+  zen: { n: 'Zen', d: 'Edges wrap around. No rush.' },
+  brain: { n: 'Brain', d: 'Eat the right answer. Sums get harder as you go.' },
+  duel: { n: '2 Players', d: 'WASD vs arrows. Last snake wins.' },
+  daily: { n: 'Daily challenge', d: TODAY.n + ': ' + TODAY.d + ' Same board for everyone today.' },
+};
+const KEYHELP = {
+  rift: 'Move: <kbd>Arrows</kbd>/<kbd>WASD</kbd> or swipe · Jump worlds: <kbd>Shift</kbd> or <kbd>E</kbd>, or tap the board · Pause: <kbd>Space</kbd> · Sound: <kbd>M</kbd>',
+  duel: 'Player 1: <kbd>WASD</kbd> · Player 2: <kbd>Arrows</kbd> · Pause: <kbd>Space</kbd> · Sound: <kbd>M</kbd>',
+  other: 'Move: <kbd>Arrows</kbd> or <kbd>WASD</kbd>, or swipe the board · Pause: <kbd>Space</kbd> · Restart: <kbd>R</kbd> · Sound: <kbd>M</kbd>',
+};
+const SKINS = [
+  { n: 'Lime', l: 1, f: i => i % 2 ? '#6fd13f' : '#8be04e' },
+  { n: 'Tiger', l: 2, f: i => i % 3 ? '#ff9a1f' : '#2b1a0e' },
+  { n: 'Ocean', l: 3, f: i => `hsl(${195 + (i * 4) % 30} 85% ${58 - (i % 2) * 8}%)` },
+  { n: 'Void', l: 4, f: (i, t) => i % 2 ? '#3b2a86' : `hsl(255 100% ${66 + Math.sin(i + t / 180) * 10}%)` },
+  { n: 'Lava', l: 5, f: (i, t) => `hsl(${12 + Math.sin(i * .6 + t / 200) * 12} 95% ${52 + Math.sin(i * .6 + t / 200) * 8}%)` },
+  { n: 'Candy', l: 7, f: i => i % 2 ? '#fff4f8' : '#ff5fa2' },
+  { n: 'Robot', l: 9, f: i => i % 2 ? '#8e9ba7' : '#cfd8e0' },
+  { n: 'Rainbow', l: 11, f: (i, t) => `hsl(${(i * 18 + t / 10) % 360} 90% 60%)` },
+  { n: 'Gold', l: 13, f: (i, t) => `hsl(45 95% ${55 + Math.sin(i * .8 + t / 150) * 10}%)` },
+];
+const P2SKIN = { f: i => i % 2 ? '#3aa8e8' : '#4fc3ff' };
+const mySkin = () => { const s = SKINS[P.skin]; return s && lvl(P.xp).L >= s.l ? s : SKINS[0]; };
+const ITEMS = {
+  apple: { pts: 1, grow: 1 },
+  cherry: { pts: 3, grow: 2, life: 7000 },
+  star: { pts: 5, grow: 3, life: 5000 },
+  ans: { grow: 2 },
+  shield: { power: 1, life: 8000 },
+  slow: { power: 1, life: 8000 },
+  magnet: { power: 1, life: 8000 },
+  ghost: { power: 1, life: 8000 },
+};
+const POWERS = ['shield', 'slow', 'magnet', 'ghost'];
+const TOPICS = { auto: ['Climb', 'Starts easy, gets harder'], add: ['Adding', 'Plus sums'], sub: ['Taking away', 'Never below zero'], times: ['Times tables', 'Pick one below, or all'], div: ['Dividing', 'Whole-number answers'], mix: ['Everything', 'All four, mixed up'] };
+if (!TOPICS[P.topic]) P.topic = 'auto'; // saved values come from storage: keep them in range
+P.table = P.table >= 2 && P.table <= 12 ? P.table | 0 : 0;
+const topicName = () => (P.topic === 'times' || P.topic === 'div') && P.table ? P.table + (P.topic === 'times' ? ' times table' : ' dividing') : TOPICS[P.topic][0];
+// initials show on a shared school computer, so block the obvious rude ones
+const RUDE = /^(ASS|FUK|FUC|FCK|FUQ|SEX|DIK|DIC|COK|CUM|TIT|FAG|NIG|NGR|KKK|SUK|SLT|HOE|PNS|VAG|WTF)$/;
+const MAX_CHARGES = 3;
+
+// ---------- walls ----------
+const rect = (x0, y0, x1, y1) => { const a = []; for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) a.push([x, y]); return a; };
+const PAT = [
+  () => [[5, 4], [17, 4], [5, 12], [17, 12]].flatMap(([x, y]) => rect(x, y, x + 1, y + 1)),
+  () => [...rect(3, 5, 9, 5), ...rect(14, 5, 20, 5), ...rect(3, 12, 9, 12), ...rect(14, 12, 20, 12)],
+  () => [...rect(4, 3, 9, 3), ...rect(14, 3, 19, 3), ...rect(4, 14, 9, 14), ...rect(14, 14, 19, 14), ...rect(4, 4, 4, 6), ...rect(4, 11, 4, 13), ...rect(19, 4, 19, 6), ...rect(19, 11, 19, 13)],
+  () => [...rect(7, 0, 7, 9), ...rect(16, 8, 16, 17)],
+  () => [...rect(11, 2, 12, 6), ...rect(11, 11, 12, 15), ...rect(3, 8, 8, 9), ...rect(15, 8, 20, 9)],
+];
+// every cell lives in a world: 0 = Overworld, 1 = Shadow. Non-Rift modes only use world 0.
+const k = (x, y, w = 0) => w * N + y * W + x;
+
+// ---------- brain questions ----------
+function makeQ(level, topic = 'auto', table = 0) {
+  const r = n => 1 + Math.floor(Math.random() * n), big = level >= 3, auto = topic === 'auto';
+  if (auto) topic = ['add', 'sub', 'times', 'times', 'mix'][level - 1];
+  if (topic === 'mix') topic = ['add', 'sub', 'times', 'div'][Math.floor(Math.random() * 4)];
+  let a, b, op;
+  if (topic === 'add') { a = r(big && !auto ? 50 : 9); b = r(big && !auto ? 49 : 9); op = '+'; }
+  else if (topic === 'sub') { a = r(big && !auto ? 99 : 19); b = r(a); op = '−'; }
+  else if (topic === 'times') { const t = table || (auto && level === 3 ? r(4) + 1 : r(11) + 1); a = t; b = r(12); if (Math.random() < .5) [a, b] = [b, a]; op = '×'; }
+  else { b = table || r(11) + 1; a = b * r(12); op = '÷'; }
+  const ans = op === '+' ? a + b : op === '−' ? a - b : op === '×' ? a * b : a / b;
+  const wrong = new Set();
+  for (const c of [ans + 1, ans - 1, ans + 2, ans - 2, ans + 10, ans - 10, op === '×' ? a * (b + 1) : ans + 3, op === '×' ? a * (b - 1) : ans - 3].sort(() => Math.random() - .5)) {
+    if (c >= 0 && c !== ans && wrong.size < 2) wrong.add(c);
+  }
+  return { text: `${a} ${op} ${b}`, ans, wrong: [...wrong] };
+}
+
+// ---------- game state ----------
+let S, duelWins = [0, 0], lastMode = 'rift';
+
+function newSnake(x, y, dx, skin, label) {
+  return { body: [0, 1, 2, 3].map(i => ({ x: x - i * dx, y, w: 0 })), prev: null, dir: { x: dx, y: 0 }, q: [], alive: true, score: 0, grow: 0, skin, label, combo: 1, lastEat: -9e9, shield: false, ghost: 0, magnet: 0, w: 0, charges: MAX_CHARGES, phase: false };
+}
+
+function newGame(mode, demo = false) {
+  rng = mode === 'daily' ? mulberry(DAY) : Math.random;
+  S = { mode, demo, state: demo ? 'demo' : 'play', time: 0, wait: demo ? 0 : 1200, acc: 0, walls: [new Set(), new Set()], items: [], eaten: 0, toNext: 6, level: 1, slowUntil: 0, bq: [], cur: null, fx: [], shake: 0, flash: 0, notes: [], right: 0, q: null, mod: mode === 'daily' ? TODAY.k : '', xp0: P.xp };
+  S.snakes = mode === 'duel'
+    ? [newSnake(5, 4, 1, mySkin(), 'Player 1'), newSnake(18, 13, -1, P2SKIN, 'Player 2')]
+    : [newSnake(6, 9, 1, demo ? SKINS[(Math.random() * SKINS.length) | 0] : mySkin(), 'You')];
+  if (mode === 'maze') setWalls(PAT[0](), 0);
+  if (mode === 'daily') setWalls([...PAT[ri(PAT.length)](), ...randomBlocks(TODAY.k === 'tight' ? 16 : 6)], 0);
+  if (mode === 'rift' && !demo) { setWalls(PAT[0](), 0); setWalls(PAT[3](), 1); }
+  refill();
+  $('cab').classList.toggle('rift', mode === 'rift' && !demo); $('cab').classList.remove('shadow');
+  $('keys').innerHTML = KEYHELP[demo ? 'other' : mode] || KEYHELP.other;
+  if (!demo) {
+    lastMode = mode; showOverlay(null); sfx('start');
+    if (P.lastDay !== DAY) {
+      P.streak = P.lastDay === YDAY ? (P.streak || 0) + 1 : 1; P.lastDay = DAY;
+      const b = 10 * Math.min(P.streak, 5); P.xp += b;
+      banner(P.streak > 1 ? `Day ${P.streak} streak! +${b} XP` : `First game today! +${b} XP`, '#ffd23f');
+    }
+    if (mode === 'rift' && (P.riftPlays = (P.riftPlays || 0) + 1) <= 3) banner('Press Shift or tap to jump worlds!', '#c9bcff');
+    save();
+  }
+  hud();
+}
+
+function randomBlocks(n) { return Array.from({ length: n }, () => [ri(W), ri(H)]); }
+
+// Walls never land on a snake or the 5 cells in front of a head (in either world), so a level-up can't kill you.
+function setWalls(list, w) {
+  const banned = new Set();
+  for (const s of S.snakes) {
+    s.body.forEach(p => banned.add(k(p.x, p.y, p.w)));
+    for (let i = 1; i <= 5; i++) banned.add(k((s.body[0].x + s.dir.x * i + W) % W, (s.body[0].y + s.dir.y * i + H) % H, w));
+  }
+  S.walls[w] = new Set(list.filter(([x, y]) => x >= 0 && y >= 0 && x < W && y < H).map(([x, y]) => k(x, y, w)).filter(c => !banned.has(c)));
+  S.items = S.items.filter(it => !S.walls[it.w].has(k(it.x, it.y, it.w)));
+}
+
+function occupied(x, y, w) {
+  return S.walls[w].has(k(x, y, w)) || S.items.some(it => it.x === x && it.y === y && it.w === w) || S.snakes.some(s => s.body.some(p => p.x === x && p.y === y && p.w === w));
+}
+
+const twoWorlds = () => S.mode === 'rift';
+function spawn(type, w = twoWorlds() ? ri(2) : 0, extra) {
+  for (let n = 0; n < 300; n++) {
+    const x = ri(W), y = ri(H);
+    if (!occupied(x, y, w)) { S.items.push({ type, x, y, w, born: S.time, ...extra }); return; }
+  }
+}
+
+// keep the board stocked: one apple per world (Brain uses answers instead)
+function refill() {
+  if (S.mode === 'brain') {
+    if (!S.items.some(i => i.type === 'ans')) {
+      S.q = makeQ(Math.min(5, 1 + Math.floor(S.right / 4)), P.topic, P.table);
+      for (const v of [S.q.ans, ...S.q.wrong]) spawn('ans', 0, { v });
+    }
+    return;
+  }
+  for (const w of twoWorlds() ? [0, 1] : [0]) if (!S.items.some(i => i.type === 'apple' && i.w === w)) spawn('apple', w);
+}
+
+function interval() {
+  if (S.demo) return 85;
+  let b = S.mode === 'duel' ? 115
+    : S.mode === 'zen' ? Math.max(95, 150 - S.eaten * 1.5)
+    : S.mode === 'brain' ? Math.max(105, 160 - S.right * 2)
+    : Math.max(S.mode === 'rift' ? 70 : 62, 140 - S.eaten * 2.5);
+  if (S.mod === 'turbo') b *= .78;
+  if (S.time < S.slowUntil) b *= 1.7;
+  return b;
+}
+
+function turn(s, d) {
+  if (!s || !s.alive) return;
+  const last = s.q.length ? s.q[s.q.length - 1] : s.dir;
+  // Queue up to 3 turns so quick taps aren't lost, but never allow a 180° into your own neck.
+  if (s.q.length < 3 && !(d.x === -last.x && d.y === -last.y) && !(d.x === last.x && d.y === last.y)) s.q.push(d);
+}
+function phase(s) {
+  if (!twoWorlds() || !s || !s.alive) return;
+  if (s.charges > 0 || S.demo) s.phase = !s.phase; else { banner('No rift energy! Eat fruit to recharge', '#ff5a4e'); sfx('wrong'); }
+}
+
+function demoBrain(s) {
+  const h = s.body[0];
+  let target = null, bd = 1e9;
+  for (const it of S.items) { const d = Math.abs(it.x - h.x) + Math.abs(it.y - h.y) + (it.w !== s.w ? 3 : 0); if (d < bd) { bd = d; target = it; } }
+  if (target && target.w !== s.w && Math.random() < .3) s.phase = true;
+  const w = s.phase ? 1 - s.w : s.w;
+  const opts = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }].filter(d => !(d.x === -s.dir.x && d.y === -s.dir.y));
+  let best = null, bestScore = 1e9;
+  for (const d of opts) {
+    const nx = (h.x + d.x + W) % W, ny = (h.y + d.y + H) % H;
+    if (s.body.slice(0, -1).some(p => p.x === nx && p.y === ny && p.w === w)) continue;
+    const sc = target ? Math.abs(target.x - nx) + Math.abs(target.y - ny) + Math.random() * .5 : Math.random();
+    if (sc < bestScore) { bestScore = sc; best = d; }
+  }
+  if (best) s.dir = best; else s.phase = !s.phase; // boxed in: hop worlds to escape
+}
+
+function tick() {
+  const T = S.time;
+  if (S.demo) demoBrain(S.snakes[0]);
+  // magnet pulls nearby fruit in your world one step toward the head
+  for (const s of S.snakes) if (s.alive && s.magnet > T) for (const it of S.items) {
+    if (ITEMS[it.type].power || it.type === 'ans' || it.w !== s.w) continue;
+    const h = s.body[0], ax = Math.abs(h.x - it.x), ay = Math.abs(h.y - it.y);
+    if (ax + ay > 7) continue;
+    const nx = it.x + (ax >= ay ? Math.sign(h.x - it.x) : 0), ny = it.y + (ax >= ay ? 0 : Math.sign(h.y - it.y));
+    if (!S.walls[it.w].has(k(nx, ny, it.w)) && !S.items.some(o => o !== it && o.x === nx && o.y === ny && o.w === it.w)) { it.x = nx; it.y = ny; }
+  }
+  // work out every snake's next head first, so head-on crashes in 2-player are fair
+  const moves = S.snakes.map(s => {
+    s.prev = s.body.map(p => ({ ...p }));
+    if (!s.alive) return null;
+    if (s.q.length) s.dir = s.q.shift();
+    if (s.phase) {
+      s.phase = false;
+      if (s.charges > 0 || S.demo) {
+        s.w ^= 1; if (!S.demo) s.charges--;
+        S.flash = reduce ? 0 : 1; sfx('rift'); mission('phase');
+        if (s === S.snakes[0]) $('cab').classList.toggle('shadow', s.w === 1 && !S.demo);
+      }
+    }
+    return { x: s.body[0].x + s.dir.x, y: s.body[0].y + s.dir.y, w: s.w };
+  });
+  const occ = new Set();
+  for (const s of S.snakes) if (s.alive) s.body.forEach((p, i) => { if (i < s.body.length - 1 || s.grow > 0) occ.add(k(p.x, p.y, p.w)); });
+  const dead = [];
+  S.snakes.forEach((s, i) => {
+    const n = moves[i]; if (!n) return;
+    const ghost = s.ghost > T;
+    const out = n.x < 0 || n.y < 0 || n.x >= W || n.y >= H;
+    const c = k(n.x, n.y, n.w);
+    const hit = !out && (S.walls[n.w].has(c) || occ.has(c) || moves.some((m, j) => j !== i && m && m.x === n.x && m.y === n.y && m.w === n.w));
+    const crash = (out && !(S.mode === 'zen' || S.demo)) || hit;
+    if (crash && !ghost) {
+      if (s.shield) { s.shield = false; s.ghost = T + 2000; banner('Shield saved you!', '#4fc3ff'); sfx('shield'); }
+      else { dead.push(s); return; }
+    }
+    if (out) { n.x = (n.x + W) % W; n.y = (n.y + H) % H; }
+  });
+  dead.forEach(s => { s.alive = false; burst(s.body[0].x, s.body[0].y, '#ff5a4e', 30); });
+  S.snakes.forEach((s, i) => {
+    if (!s.alive || !moves[i]) return;
+    s.body.unshift(moves[i]);
+    if (s.grow > 0) s.grow--; else s.body.pop();
+    const at = S.items.findIndex(it => it.x === moves[i].x && it.y === moves[i].y && it.w === moves[i].w);
+    if (at >= 0) eat(s, S.items.splice(at, 1)[0]);
+  });
+  S.items = S.items.filter(it => !ITEMS[it.type].life || T - it.born < ITEMS[it.type].life);
+  refill();
+  if (!S.demo && S.mode !== 'duel') mission('long', S.snakes[0].body.length);
+  if (dead.length) end(dead);
+}
+
+function eat(s, it) {
+  const T = S.time, def = ITEMS[it.type];
+  if (def.power) {
+    if (it.type === 'shield') s.shield = true;
+    if (it.type === 'slow') S.slowUntil = T + 6000;
+    if (it.type === 'magnet') s.magnet = T + 8000;
+    if (it.type === 'ghost') s.ghost = T + 6000;
+    banner({ shield: 'Shield!', slow: 'Slow-mo!', magnet: 'Magnet!', ghost: 'Ghost mode!' }[it.type], '#fff');
+    burst(it.x, it.y, '#ffffff', 16); sfx('power'); mission('power');
+    hud(); return;
+  }
+  if (it.type === 'ans') {
+    if (it.v === S.q.ans) {
+      s.combo = T - s.lastEat < 6000 ? Math.min(5, s.combo + 1) : 1; s.lastEat = T;
+      const pts = 5 * s.combo; s.score += pts; s.grow += 2; S.eaten++; S.right++;
+      if (!S.demo) P.fruit++;
+      floater(it.x, it.y, '+' + pts + (s.combo > 1 ? ' x' + s.combo : ''), '#ffd23f');
+      burst(it.x, it.y, '#ffd23f', 18); sfx('eat', s.combo); mission('brain'); mission('combo', s.combo);
+      S.items = S.items.filter(i => i.type !== 'ans'); // a right answer clears the round
+      if (S.right % 4 === 0 && S.right <= 16) banner('Harder sums!', '#4fc3ff');
+    } else {
+      s.combo = 1;
+      s.body.length = Math.max(3, s.body.length - 3);
+      floater(it.x, it.y, S.q.text + ' = ' + S.q.ans, '#ff5a4e');
+      S.shake = reduce ? 0 : 6; sfx('wrong');
+    }
+    refill(); hud(); return;
+  }
+  s.combo = T - s.lastEat < 3000 ? Math.min(5, s.combo + 1) : 1;
+  s.lastEat = T;
+  const pts = def.pts * s.combo * (it.w ? 2 : 1);
+  s.score += pts; s.grow += def.grow; S.eaten++;
+  if (twoWorlds()) s.charges = Math.min(MAX_CHARGES, s.charges + 1);
+  if (!S.demo) P.fruit++;
+  floater(it.x, it.y, '+' + pts + (s.combo > 1 ? ' x' + s.combo : ''), it.type === 'star' || it.w ? '#ffd23f' : '#fff');
+  burst(it.x, it.y, it.w ? '#b49cff' : { apple: '#ff4d4d', cherry: '#d81b45', star: '#ffd23f' }[it.type], 14);
+  sfx('eat', s.combo);
+  mission('eat'); mission('combo', s.combo); if (it.type === 'star') mission('star');
+  if (it.type === 'apple') {
+    const m = S.mod;
+    if (rng() < (m === 'cherry' ? .6 : .22)) spawn('cherry');
+    if (rng() < (m === 'gold' ? .35 : .08)) spawn('star');
+    if (!S.items.some(i => ITEMS[i.type].power) && rng() < (m === 'party' ? .5 : .18)) spawn(POWERS[ri(POWERS.length)]);
+  }
+  if ((S.mode === 'maze' || S.mode === 'rift') && --S.toNext <= 0) { S.toNext = 6; levelUp(); }
+  hud();
+}
+
+function levelUp() {
+  S.level++;
+  const L = S.level, extra = Math.max(0, L - PAT.length) * 4;
+  setWalls([...PAT[(L - 1) % PAT.length](), ...randomBlocks(extra)], 0);
+  if (S.mode === 'rift') setWalls([...PAT[(L + 2) % PAT.length](), ...randomBlocks(extra + 2)], 1);
+  banner('Level ' + L + '!', '#ffd23f'); sfx('level'); mission('level', L);
+}
+
+function end(dead) {
+  S.state = 'over'; S.shake = reduce ? 0 : 14; sfx('crash');
+  $('cab').classList.remove('shadow');
+  if (S.demo) { setTimeout(() => S && S.demo && newGame('rift', true), 900); return; }
+  const a = S.snakes[0];
+  if (S.mode === 'duel') {
+    const winner = dead.length === 2 ? -1 : dead[0] === a ? 1 : 0;
+    if (winner >= 0) { duelWins[winner]++; mission('duel'); }
+    S.winner = winner;
+    P.xp += 10 + Math.max(...S.snakes.map(s => s.score));
+  } else {
+    mission('score', a.score);
+    P.xp += a.score;
+  }
+  save();
+  setTimeout(showOver, 700);
+}
+
+// ---------- effects ----------
+function burst(x, y, c, n) {
+  if (reduce) n = Math.min(n, 4);
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = .02 + Math.random() * .06; S.fx.push({ x: x + .5, y: y + .5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 500 + Math.random() * 300, c }); }
+}
+function floater(x, y, s, c) { S.fx.push({ x: x + .5, y: y + .2, vx: 0, vy: -.012, life: 900, c, s }); }
+function banner(s, c) { S.bq.push({ s, c }); }
+
+let ac;
+function sfx(name, combo = 1) {
+  if (P.muted || (S && S.demo)) return;
+  try {
+    ac = ac || new AudioContext();
+    const seq = { eat: [[440 + combo * 110, .07]], power: [[660, .08], [880, .08], [1320, .12]], shield: [[300, .1], [600, .15]], level: [[523, .1], [659, .1], [784, .1], [1046, .2]], start: [[392, .08], [523, .12]], crash: [[180, .35, 'sawtooth', .4]], rift: [[260, .18, 'sine', 4]], wrong: [[150, .25, 'square', .7]] }[name];
+    let t = ac.currentTime;
+    for (const [f, d, type = 'square', slide] of seq) {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t);
+      if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, t + d);
+      g.gain.setValueAtTime(.06, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d); t += d * .8;
+    }
+  } catch {}
+}
+
+// ---------- drawing ----------
+let C = 20;
+function resize() {
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.width * H / W);
+  C = cv.width / W;
+}
+const ro = new ResizeObserver(resize); ro.observe(cv);
+
+const BG = [['#2f7d3a', '#358a41'], ['#221a44', '#2a2052']];
+function draw(now) {
+  const T = S.time, vw = S.snakes[0].w;
+  const f = (S.state === 'play' || S.state === 'demo') && S.wait <= 0 ? Math.min(1, S.acc / interval()) : 1;
+  ctx.save();
+  if (S.shake > 0) { ctx.translate((Math.random() - .5) * S.shake, (Math.random() - .5) * S.shake); S.shake *= .88; if (S.shake < .5) S.shake = 0; }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { ctx.fillStyle = BG[vw][(x + y) % 2]; ctx.fillRect(x * C, y * C, C + 1, C + 1); }
+  if (vw === 1) { ctx.fillStyle = '#ffffff55'; for (let i = 0; i < 40; i++) { const x = (i * 97) % W + .5, y = (i * 53) % H + .3; ctx.fillRect(x * C, y * C, C * .06, C * .06); } }
+  // the other world shows through faintly, so you can plan your jump
+  if (twoWorlds()) {
+    ctx.globalAlpha = .35; drawWalls(1 - vw, true);
+    for (const it of S.items) if (it.w !== vw) drawItem(it, now, .75);
+    ctx.globalAlpha = 1;
+  }
+  drawWalls(vw, false);
+  for (const it of S.items) {
+    if (it.w !== vw) continue;
+    const left = ITEMS[it.type].life ? ITEMS[it.type].life - (T - it.born) : 1e9;
+    if (left < 2000 && Math.floor(now / 120) % 2) continue;
+    drawItem(it, now, 1);
+  }
+  S.snakes.forEach(s => drawSnake(s, now, f, vw));
+  for (const p of S.fx) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life / 400));
+    ctx.fillStyle = p.c;
+    if (p.s) { ctx.font = `${C * .7}px "Lilita One", sans-serif`; ctx.textAlign = 'center'; ctx.strokeStyle = '#0008'; ctx.lineWidth = C * .12; ctx.strokeText(p.s, p.x * C, p.y * C); ctx.fillText(p.s, p.x * C, p.y * C); }
+    else { ctx.beginPath(); ctx.arc(p.x * C, p.y * C, C * .12, 0, 6.283); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+  // combo timer: a shrinking bar across the top while your combo is alive
+  const a = S.snakes[0], win = S.mode === 'brain' ? 6000 : 3000;
+  if (S.state === 'play' && a.combo > 1 && T - a.lastEat < win) {
+    ctx.fillStyle = '#0006'; ctx.fillRect(0, 0, cv.width, C * .28);
+    ctx.fillStyle = '#ffd23f'; ctx.fillRect(0, 0, cv.width * (1 - (T - a.lastEat) / win), C * .28);
+  }
+  if (S.flash > 0) { ctx.fillStyle = `rgba(190,170,255,${S.flash * .45})`; ctx.fillRect(0, 0, cv.width, cv.height); S.flash = Math.max(0, S.flash - .06); }
+  const big = (txt, c, size) => {
+    ctx.font = `${C * size}px "Lilita One", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    while (ctx.measureText(txt).width > cv.width * .92 && size > .6) { size *= .9; ctx.font = `${C * size}px "Lilita One", sans-serif`; }
+    ctx.lineWidth = C * .3; ctx.strokeStyle = '#08190f'; ctx.strokeText(txt, cv.width / 2, cv.height / 2); ctx.fillStyle = c; ctx.fillText(txt, cv.width / 2, cv.height / 2); ctx.textBaseline = 'alphabetic';
+  };
+  if ((!S.cur || S.cur.until < now) && S.state !== 'over' && !(S.state === 'play' && S.wait > 0)) { S.cur = S.bq.shift() || null; if (S.cur) S.cur.until = now + 1500; }
+  if (S.state === 'play' && S.wait > 0) big(String(Math.ceil(S.wait / 400)), '#ffd23f', 4);
+  else if (S.cur && S.cur.until >= now && S.state !== 'over') big(S.cur.s, S.cur.c, 1.6);
+  if (S.mode === 'brain' && S.q && S.state === 'play') {
+    const txt = S.q.text + ' = ?';
+    ctx.font = `${C * 1.1}px "Lilita One", sans-serif`; ctx.textAlign = 'center';
+    const w = ctx.measureText(txt).width + C;
+    ctx.fillStyle = '#08190fcc'; ctx.fillRect(cv.width / 2 - w / 2, C * .4, w, C * 1.4);
+    ctx.fillStyle = '#ffd23f'; ctx.fillText(txt, cv.width / 2, C * 1.5);
+  }
+  ctx.restore();
+}
+
+function drawWalls(w, faint) {
+  for (const c of S.walls[w]) {
+    const r = c - w * N, x = r % W * C, y = Math.floor(r / W) * C;
+    if (faint) { ctx.strokeStyle = w ? '#b49cff' : '#cfd6dd'; ctx.lineWidth = C * .08; ctx.setLineDash([C * .2, C * .15]); ctx.strokeRect(x + C * .1, y + C * .1, C * .8, C * .8); ctx.setLineDash([]); continue; }
+    if (w) {
+      ctx.fillStyle = '#5a3fd6'; ctx.fillRect(x, y, C, C);
+      ctx.fillStyle = '#9b85ff'; ctx.beginPath(); ctx.moveTo(x + C * .5, y + C * .1); ctx.lineTo(x + C * .85, y + C * .5); ctx.lineTo(x + C * .5, y + C * .9); ctx.lineTo(x + C * .15, y + C * .5); ctx.fill();
+    } else {
+      ctx.fillStyle = '#5b6470'; ctx.fillRect(x, y, C, C);
+      ctx.fillStyle = '#7d8794'; ctx.fillRect(x + C * .08, y + C * .08, C * .84, C * .5);
+      ctx.fillStyle = '#454c55'; ctx.fillRect(x, y + C * .84, C, C * .16);
+    }
+  }
+}
+
+function drawSnake(s, now, f, vw) {
+  const T = S.time, b = s.body, n = b.length;
+  const ghost = s.ghost > T;
+  const base = !s.alive ? .45 : ghost ? (.45 + .25 * Math.sin(now / 80)) : 1;
+  // smooth movement: slide each segment from its old cell to its new one between ticks
+  const c = b.map((p, i) => {
+    const q = s.prev && s.prev[i];
+    if (!q || q.w !== p.w || Math.abs(q.x - p.x) + Math.abs(q.y - p.y) !== 1) return { x: p.x + .5, y: p.y + .5, w: p.w };
+    return { x: q.x + (p.x - q.x) * f + .5, y: q.y + (p.y - q.y) * f + .5, w: p.w };
+  });
+  const rad = i => C * (i === 0 ? .46 : .4 - Math.min(.12, (i / n) * .14));
+  ctx.lineCap = 'round';
+  for (let i = n - 1; i >= 0; i--) {
+    ctx.globalAlpha = base * (c[i].w === vw ? 1 : .3);
+    ctx.fillStyle = ctx.strokeStyle = s.skin.f(i, now);
+    const nx = c[i - 1];
+    if (nx && nx.w === c[i].w && Math.abs(nx.x - c[i].x) + Math.abs(nx.y - c[i].y) < 1.5) {
+      ctx.lineWidth = rad(i) * 2; ctx.beginPath(); ctx.moveTo(c[i].x * C, c[i].y * C); ctx.lineTo(nx.x * C, nx.y * C); ctx.stroke();
+    } else { ctx.beginPath(); ctx.arc(c[i].x * C, c[i].y * C, rad(i), 0, 6.283); ctx.fill(); }
+  }
+  ctx.lineCap = 'butt';
+  ctx.globalAlpha = base * (c[0].w === vw ? 1 : .3);
+  const d = s.dir, cx = c[0].x * C, cy = c[0].y * C, px = -d.y, py = d.x;
+  ctx.fillStyle = s.skin.f(0, now); ctx.beginPath(); ctx.arc(cx, cy, rad(0), 0, 6.283); ctx.fill();
+  if (s.alive && Math.floor(now / 1600) % 2 === 0 && now % 1600 < 260) {
+    ctx.strokeStyle = '#e8213b'; ctx.lineWidth = C * .08; ctx.beginPath();
+    const tx = cx + d.x * C * .75, ty = cy + d.y * C * .75;
+    ctx.moveTo(cx + d.x * C * .4, cy + d.y * C * .4); ctx.lineTo(tx, ty);
+    ctx.lineTo(tx + (d.x + px) * C * .15, ty + (d.y + py) * C * .15); ctx.moveTo(tx, ty); ctx.lineTo(tx + (d.x - px) * C * .15, ty + (d.y - py) * C * .15); ctx.stroke();
+  }
+  for (const side of [-1, 1]) {
+    const ex = cx + d.x * C * .12 + px * side * C * .22, ey = cy + d.y * C * .12 + py * side * C * .22;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, ey, C * .14, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.beginPath();
+    if (s.alive) ctx.arc(ex + d.x * C * .05, ey + d.y * C * .05, C * .07, 0, 6.283);
+    else ctx.fillRect(ex - C * .08, ey - C * .02, C * .16, C * .04);
+    ctx.fill();
+  }
+  if (s.shield) { ctx.strokeStyle = '#4fc3ff'; ctx.lineWidth = C * .1; ctx.beginPath(); ctx.arc(cx, cy, C * (.7 + .05 * Math.sin(now / 150)), 0, 6.283); ctx.stroke(); }
+  if (s.phase) { ctx.strokeStyle = '#c9bcff'; ctx.lineWidth = C * .08; ctx.setLineDash([C * .15, C * .1]); ctx.beginPath(); ctx.arc(cx, cy, C * .75, now / 200, now / 200 + 6); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.globalAlpha = 1;
+}
+
+function drawItem(it, now, scale) {
+  const cx = (it.x + .5) * C, cy = (it.y + .5) * C + Math.sin(now / 250 + it.x) * C * .06;
+  const c = C * scale;
+  const circle = (x, y, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill(); };
+  if (it.w && scale === 1) { ctx.strokeStyle = '#b49cff'; ctx.lineWidth = C * .06; ctx.beginPath(); ctx.arc(cx, cy, C * (.48 + .04 * Math.sin(now / 160)), 0, 6.283); ctx.stroke(); }
+  ctx.lineCap = 'round';
+  switch (it.type) {
+    case 'apple':
+      circle(cx, cy + c * .05, c * .36, it.w ? '#9b6bff' : '#e8302b'); circle(cx - c * .12, cy - c * .06, c * .08, it.w ? '#e2d6ff' : '#ff9a8f');
+      ctx.strokeStyle = '#5b3a1a'; ctx.lineWidth = c * .07; ctx.beginPath(); ctx.moveTo(cx, cy - c * .25); ctx.lineTo(cx + c * .05, cy - c * .42); ctx.stroke();
+      ctx.fillStyle = '#3cb043'; ctx.beginPath(); ctx.ellipse(cx + c * .16, cy - c * .36, c * .13, c * .06, -.5, 0, 6.283); ctx.fill(); break;
+    case 'cherry':
+      ctx.strokeStyle = '#3d8a2a'; ctx.lineWidth = c * .06; ctx.beginPath(); ctx.moveTo(cx - c * .18, cy + c * .1); ctx.quadraticCurveTo(cx - c * .05, cy - c * .3, cx + c * .05, cy - c * .4); ctx.moveTo(cx + c * .18, cy + c * .12); ctx.quadraticCurveTo(cx + c * .1, cy - c * .2, cx + c * .05, cy - c * .4); ctx.stroke();
+      circle(cx - c * .18, cy + c * .18, c * .2, it.w ? '#7a4dff' : '#c2133b'); circle(cx + c * .18, cy + c * .2, c * .2, it.w ? '#9b6bff' : '#d81b45'); circle(cx - c * .24, cy + c * .12, c * .05, '#ffd0dc'); break;
+    case 'star': {
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(now / 600); ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#c98a00'; ctx.lineWidth = c * .05; ctx.beginPath();
+      for (let i = 0; i < 10; i++) { const r = i % 2 ? c * .18 : c * .44, a = i * Math.PI / 5 - Math.PI / 2; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); break;
+    }
+    case 'ans': {
+      circle(cx, cy, c * .46, '#ffd23f'); circle(cx, cy, c * .38, '#fff7d1');
+      const t = String(it.v); ctx.fillStyle = '#1b1300'; ctx.font = `${c * (t.length > 2 ? .42 : .55)}px "Lilita One", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, cx, cy + c * .03); ctx.textBaseline = 'alphabetic'; break;
+    }
+    case 'shield':
+      ctx.fillStyle = '#4fc3ff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = c * .06; ctx.beginPath(); ctx.moveTo(cx, cy - c * .4); ctx.lineTo(cx + c * .34, cy - c * .26); ctx.quadraticCurveTo(cx + c * .32, cy + c * .2, cx, cy + c * .42); ctx.quadraticCurveTo(cx - c * .32, cy + c * .2, cx - c * .34, cy - c * .26); ctx.closePath(); ctx.fill(); ctx.stroke(); break;
+    case 'slow':
+      circle(cx, cy, c * .38, '#7c5cff'); circle(cx, cy, c * .29, '#fff');
+      ctx.strokeStyle = '#2b1f66'; ctx.lineWidth = c * .07; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - c * .2); ctx.moveTo(cx, cy); ctx.lineTo(cx + c * .14, cy + c * .06); ctx.stroke(); break;
+    case 'magnet':
+      ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = c * .2; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(cx, cy, c * .22, 0, Math.PI); ctx.stroke();
+      ctx.fillStyle = '#ddd'; ctx.fillRect(cx - c * .32, cy - c * .3, c * .2, c * .3); ctx.fillRect(cx + c * .12, cy - c * .3, c * .2, c * .3);
+      ctx.fillStyle = '#ff3b3b'; ctx.fillRect(cx - c * .32, cy - c * .08, c * .2, c * .1); ctx.fillRect(cx + c * .12, cy - c * .08, c * .2, c * .1); break;
+    case 'ghost':
+      ctx.fillStyle = '#f4f4ff'; ctx.beginPath(); ctx.arc(cx, cy - c * .06, c * .32, Math.PI, 0); ctx.lineTo(cx + c * .32, cy + c * .36);
+      for (let i = 1; i <= 4; i++) ctx.lineTo(cx + c * .32 - i * c * .16, cy + (i % 2 ? c * .24 : c * .36));
+      ctx.closePath(); ctx.fill(); circle(cx - c * .11, cy - c * .08, c * .06, '#223'); circle(cx + c * .11, cy - c * .08, c * .06, '#223'); break;
+  }
+  ctx.lineCap = 'butt';
+}
+
+// ---------- HUD and screens ----------
+const bestKey = m => m === 'daily' ? 'daily-' + DAY : m === 'brain' ? 'brain-' + P.topic + (P.table || '') : m;
+const topScore = m => ((P.best[bestKey(m)] || [])[0] || {}).s || 0;
+function hud() {
+  if (!S || S.demo) { const l = lvl(P.xp); $('lblA').textContent = 'Level'; $('hudA').textContent = l.L; $('lblM').textContent = 'Snake Rush'; $('hudM').textContent = 'Pick a mode'; $('lblB').textContent = 'Rift best'; $('hudB').textContent = topScore('rift'); return; }
+  const [a, b] = S.snakes;
+  if (S.mode === 'duel') {
+    $('lblA').textContent = 'Player 1 (WASD)'; $('hudA').textContent = a.score;
+    $('lblM').textContent = 'Match'; $('hudM').textContent = duelWins[0] + ' – ' + duelWins[1];
+    $('lblB').textContent = 'Player 2 (arrows)'; $('hudB').textContent = b.score;
+  } else {
+    $('lblA').textContent = 'Score'; $('hudA').textContent = a.score;
+    $('lblM').textContent = MODES[S.mode].n + (S.mode === 'rift' ? (a.w ? ' · Shadow world' : ' · Overworld') : S.mode === 'brain' ? ' · ' + topicName() : '');
+    $('hudM').textContent = a.combo > 1 ? 'Combo x' + a.combo : (S.mode === 'maze' || S.mode === 'rift') ? 'Level ' + S.level : 'Length ' + a.body.length;
+    $('lblB').textContent = 'Best'; $('hudB').textContent = Math.max(topScore(S.mode), a.score);
+  }
+}
+function powersHud() {
+  if (!S || S.demo || S.state !== 'play') { if ($('powers').innerHTML) $('powers').innerHTML = ''; return; }
+  const T = S.time, chips = [];
+  if (twoWorlds()) { const s = S.snakes[0]; chips.push(['rift', 'Rift energy ' + '●'.repeat(s.charges) + '○'.repeat(MAX_CHARGES - s.charges)]); }
+  for (const [i, sn] of S.snakes.entries()) {
+    const who = S.mode === 'duel' ? (i ? 'P2 ' : 'P1 ') : '';
+    if (sn.shield) chips.push(['shield', who + 'Shield']);
+    if (sn.magnet > T) chips.push(['magnet', who + 'Magnet ' + Math.ceil((sn.magnet - T) / 1000) + 's']);
+    if (sn.ghost > T) chips.push(['ghost', who + 'Ghost ' + Math.ceil((sn.ghost - T) / 1000) + 's']);
+  }
+  if (S.slowUntil > T) chips.push(['slow', 'Slow-mo ' + Math.ceil((S.slowUntil - T) / 1000) + 's']);
+  const html = chips.map(([c, t]) => `<span class="chip ${c}">${t}</span>`).join('');
+  if ($('powers').innerHTML !== html) $('powers').innerHTML = html;
+}
+
+function showOverlay(id) {
+  $('overlay').hidden = !id;
+  for (const s of ['menu', 'brainPick', 'pause', 'over']) $(s).hidden = s !== id;
+}
+
+function renderMenu() {
+  $('modes').innerHTML = Object.entries(MODES).map(([key, m]) => `<button class="mode ${key}" data-mode="${key}"><b>${m.n}</b><span>${m.d}</span></button>`).join('');
+  const l = lvl(P.xp);
+  $('plLvl').textContent = 'Level ' + l.L;
+  $('plStreak').textContent = P.streak > 1 && P.lastDay >= YDAY ? P.streak + '-day streak' : 'Play every day for streak bonus XP';
+  $('plXp').style.width = (100 * l.into / l.need) + '%';
+  const next = SKINS.find(s => s.l > l.L);
+  $('plXpTxt').textContent = (l.need - l.into) + ' XP to level ' + (l.L + 1) + (next ? ' · next skin: ' + next.n + ' at level ' + next.l : '');
+  $('missions').innerHTML = missionsToday().map(m => { const d = MISSIONS[m.id]; return `<li class="${m.done ? 'done' : ''}"><span>${d.t}</span><span>${m.done ? 'Done +40 XP' : m.p + ' / ' + d.n}</span><div class="xp"><i style="width:${100 * m.p / d.n}%"></i></div></li>`; }).join('');
+  $('skins').innerHTML = SKINS.map((s, i) => {
+    const open = l.L >= s.l;
+    return `<button class="skin" data-skin="${i}" aria-pressed="${mySkin() === s}" ${open ? '' : 'disabled'}><i style="background:linear-gradient(90deg,${[0, 1, 2, 3, 4].map(j => s.f(j, 0)).join(',')})"></i>${s.n}${open ? '' : ' · level ' + s.l}</button>`;
+  }).join('');
+}
+
+function toMenu() {
+  newGame('rift', true);
+  renderMenu(); showOverlay('menu'); hud(); powersHud();
+  $('modes').querySelector('button')?.focus({ preventScroll: true });
+}
+
+function showOver() {
+  if (!S || S.state !== 'over') return;
+  const [a, b] = S.snakes;
+  $('nameForm').hidden = true; $('scores').innerHTML = '';
+  if (S.mode === 'duel') {
+    $('overTitle').textContent = S.winner < 0 ? 'Both crashed! Draw' : (S.winner ? 'Player 2' : 'Player 1') + ' wins!';
+    $('overScore').textContent = duelWins[0] + ' – ' + duelWins[1];
+    $('overSub').textContent = 'Fruit points: P1 ' + a.score + ', P2 ' + b.score;
+  } else {
+    const list = P.best[bestKey(S.mode)] || [];
+    const isBest = a.score > (list[0] ? list[0].s : 0);
+    $('overTitle').textContent = isBest && a.score > 0 ? 'New best!' : 'Game over';
+    $('overScore').textContent = a.score;
+    $('overSub').textContent = MODES[S.mode].n + (S.mode === 'maze' || S.mode === 'rift' ? ' · level ' + S.level : '') + (S.mode === 'brain' ? ' · ' + topicName() + ' · ' + S.right + ' right' : '') + ' · length ' + a.body.length;
+    if (a.score > 0 && (list.length < 5 || a.score > list[list.length - 1].s)) { $('nameForm').hidden = false; $('nm').value = P.name || ''; setTimeout(() => $('nm').focus(), 50); }
+    renderScores();
+  }
+  // XP bar fills from where you started to where you are now
+  const before = lvl(S.xp0), after = lvl(P.xp);
+  const unlocked = SKINS.filter(s => s.l > before.L && s.l <= after.L).map(s => s.n);
+  const notes = [...S.notes];
+  if (after.L > before.L) notes.unshift('Level up! You are level ' + after.L + (unlocked.length ? '. New skin: ' + unlocked.join(', ') : ''));
+  $('overNote').textContent = notes.join('\n');
+  $('ovLvl').textContent = 'Level ' + after.L;
+  $('ovXpTxt').textContent = '+' + (P.xp - S.xp0) + ' XP';
+  $('ovXp').style.transition = 'none'; $('ovXp').style.width = (after.L > before.L ? 0 : 100 * before.into / before.need) + '%';
+  requestAnimationFrame(() => requestAnimationFrame(() => { $('ovXp').style.transition = ''; $('ovXp').style.width = (100 * after.into / after.need) + '%'; }));
+  showOverlay('over');
+  if ($('nameForm').hidden) $('again').focus({ preventScroll: true });
+  hud(); powersHud();
+}
+
+function renderScores(mine) {
+  const list = P.best[bestKey(S.mode)] || [];
+  $('scores').innerHTML = list.length ? `<caption>${S.mode === 'daily' ? "Today's" : 'Top'} scores on this computer</caption>` + list.map((r, i) => `<tr class="${i === mine ? 'me' : ''}"><td>${i + 1}. ${esc(r.n)}</td><td>${r.s}</td></tr>`).join('') : '';
+}
+
+$('nameForm').addEventListener('submit', e => {
+  e.preventDefault();
+  let n = $('nm').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3) || '???';
+  if (RUDE.test(n)) n = '???';
+  P.name = n;
+  const key = bestKey(S.mode), list = P.best[key] || [], row = { n, s: S.snakes[0].score };
+  list.push(row); list.sort((x, y) => y.s - x.s); P.best[key] = list.slice(0, 5);
+  // keep only today's daily board so storage doesn't grow forever
+  for (const kk of Object.keys(P.best)) if (kk.startsWith('daily-') && kk !== key) delete P.best[kk];
+  save(); $('nameForm').hidden = true; renderScores(P.best[key].indexOf(row)); hud();
+  $('again').focus({ preventScroll: true });
+});
+
+function pause() { if (S.state !== 'play') return; S.state = 'pause'; showOverlay('pause'); $('resume').focus({ preventScroll: true }); }
+function resume() { if (S.state !== 'pause') return; S.state = 'play'; S.wait = 900; showOverlay(null); }
+function setMute(m) { P.muted = m; save(); $('muteBtn').textContent = m ? 'Sound off' : 'Sound on'; }
+
+$('modes').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (!b) return; if (b.dataset.mode === 'brain') { renderTopics(); showOverlay('brainPick'); $('brainGo').focus({ preventScroll: true }); } else newGame(b.dataset.mode); });
+function renderTopics() {
+  $('topics').innerHTML = Object.entries(TOPICS).map(([key, [n, d]]) => `<button class="mode" data-topic="${key}" aria-pressed="${P.topic === key}"><b>${n}</b><span>${d}</span></button>`).join('');
+  $('tbl').value = String(P.table); $('tbl').disabled = !(P.topic === 'times' || P.topic === 'div');
+}
+$('topics').addEventListener('click', e => { const b = e.target.closest('[data-topic]'); if (!b) return; P.topic = b.dataset.topic; save(); renderTopics(); });
+$('tbl').addEventListener('change', () => { P.table = +$('tbl').value; save(); });
+$('brainGo').onclick = () => newGame('brain');
+$('brainBack').onclick = () => { showOverlay('menu'); renderMenu(); };
+$('skins').addEventListener('click', e => { const b = e.target.closest('[data-skin]'); if (!b || b.disabled) return; P.skin = +b.dataset.skin; save(); renderMenu(); S.snakes[0].skin = mySkin(); });
+$('resume').onclick = resume;
+$('again').onclick = () => newGame(S.mode);
+$('quit1').onclick = $('quit2').onclick = toMenu;
+$('pauseBtn').onclick = () => S.state === 'play' ? pause() : resume();
+$('muteBtn').onclick = () => setMute(!P.muted);
+
+const DIRS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+const KEYS = { ArrowUp: ['a', 'up'], ArrowDown: ['a', 'down'], ArrowLeft: ['a', 'left'], ArrowRight: ['a', 'right'], w: ['w', 'up'], s: ['w', 'down'], a: ['w', 'left'], d: ['w', 'right'] };
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input')) return;
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (key === 'm') { setMute(!P.muted); return; }
+  if (S.state === 'play') {
+    if (key === ' ' || key === 'p' || key === 'Escape') { e.preventDefault(); pause(); return; }
+    if ((key === 'Shift' || key === 'e' || key === 'q') && !e.repeat) { phase(S.snakes[0]); return; }
+    const m = KEYS[key];
+    if (m) { e.preventDefault(); turn(S.mode === 'duel' ? S.snakes[m[0] === 'w' ? 0 : 1] : S.snakes[0], DIRS[m[1]]); }
+  } else if (S.state === 'pause' && (key === ' ' || key === 'p' || key === 'Escape')) { e.preventDefault(); resume(); }
+  else if (key === 'r' && S.state === 'over' && !S.demo) newGame(S.mode);
+  else if (key === 'Enter' && S.state === 'demo' && document.activeElement === document.body) newGame(lastMode);
+});
+$('pad').addEventListener('pointerdown', e => {
+  if (S.state !== 'play') return;
+  const b = e.target.closest('[data-d],[data-rift]'); if (!b) return;
+  e.preventDefault();
+  if (b.dataset.d) turn(S.snakes[0], DIRS[b.dataset.d]); else phase(S.snakes[0]);
+});
+let sw = null;
+$('screen').addEventListener('pointerdown', e => { if (S.state === 'play') sw = { x: e.clientX, y: e.clientY, moved: false }; });
+$('screen').addEventListener('pointermove', e => {
+  if (!sw || S.state !== 'play') return;
+  const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  turn(S.snakes[0], Math.abs(dx) > Math.abs(dy) ? DIRS[dx > 0 ? 'right' : 'left'] : DIRS[dy > 0 ? 'down' : 'up']);
+  sw = { x: e.clientX, y: e.clientY, moved: true };
+});
+addEventListener('pointerup', e => { if (sw && !sw.moved && S.state === 'play' && e.target.closest && e.target.closest('#screen')) phase(S.snakes[0]); sw = null; });
+document.addEventListener('visibilitychange', () => { if (document.hidden && S && S.state === 'play') pause(); });
+
+// ---------- main loop ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(100, now - last); last = now;
+  if (S.state === 'play' || S.state === 'demo') {
+    if (S.wait > 0) S.wait -= dt;
+    else {
+      S.time += dt; S.acc += dt;
+      for (let guard = 0; S.acc >= interval() && guard < 5; guard++) { S.acc -= interval(); tick(); if (S.state !== 'play' && S.state !== 'demo') { S.acc = 0; break; } }
+      if (S.state === 'play') { hud(); powersHud(); }
+    }
+  }
+  for (const p of S.fx) { p.x += p.vx * dt / 16; p.y += p.vy * dt / 16; p.life -= dt; }
+  S.fx = S.fx.filter(p => p.life > 0);
+  draw(now);
+  requestAnimationFrame(frame);
+}
+window.__snakeState = () => S; // read-only peek for the smoke test
+
+const boot = d => {
+  if (d && d.best) Object.assign(P, d);
+  window.claude?.hot?.snapshot(() => P);
+  setMute(!!P.muted); resize(); toMenu(); requestAnimationFrame(frame);
+};
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
